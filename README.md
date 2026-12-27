@@ -1,6 +1,6 @@
 # ID-document-forgery-detection-CV-
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RishabhPande/ID-document-forgery-detection-CV-/blob/main/examples/quickstart.py)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RishabhPande/ID-document-forgery-detection-CV-/blob/main/examples/quickstart.ipynb)
 
 Classic image forensics for **ID-document forgery detection**, written from scratch in pure Python, zero dependencies.
 
