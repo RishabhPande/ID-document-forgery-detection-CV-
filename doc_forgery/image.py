@@ -146,25 +146,29 @@ def _byte(v: float) -> int:
 
 
 def load_ppm(path: str) -> Image:
-    """Read a P3 (ASCII) or P6 (binary) PPM back into an Image."""
+    """Read a P3 (ASCII) or P6 (binary) PPM back into an Image.
+
+    Header fields may be split across lines in any way, as the format allows.
+    Only 8-bit files (maxval 1-255) are supported. Color input keeps the red
+    channel. Malformed or truncated files raise ValueError.
+    """
     with open(path, "rb") as f:
-        magic = f.readline().strip()
+        magic = _ppm_token(f)
         if magic not in (b"P3", b"P6"):
             raise ValueError(f"not a PPM file: {path}")
-        dims = _ppm_tokens(f, 2)
-        width, height = int(dims[0]), int(dims[1])
-        maxval = int(_ppm_tokens(f, 1)[0])
+        width, height, maxval = (int(_ppm_token(f)) for _ in range(3))
+        if width <= 0 or height <= 0:
+            raise ValueError(f"invalid PPM size: {path}")
+        if not 0 < maxval <= 255:
+            raise ValueError(f"unsupported PPM maxval {maxval}: {path}")
+        count = width * height * 3
         if magic == b"P3":
-            vals = [int(t) for t in _ppm_tokens(f, width * height * 3)]
-            px = [
-                vals[i * 3] / maxval
-                for i in range(width * height)
-            ]
+            data = [int(t) for t in f.read().split()[:count]]
         else:
-            raw = f.read(width * height * 3)
-            if len(raw) < width * height * 3:
-                raise ValueError(f"truncated PPM data: {path}")
-            px = [raw[i * 3] / maxval for i in range(width * height)]
+            data = f.read(count)
+        if len(data) < count:
+            raise ValueError(f"truncated PPM data: {path}")
+    px = [data[i] / maxval for i in range(0, count, 3)]
     return Image(
         width,
         height,
@@ -172,15 +176,17 @@ def load_ppm(path: str) -> Image:
     )
 
 
-def _ppm_tokens(f, count):
-    tokens = []
-    while len(tokens) < count:
-        line = f.readline()
-        if not line:
-            break
-        line = line.split(b"#", 1)[0]
-        tokens.extend(line.split())
-    return tokens
+def _ppm_token(f):
+    """Next header token; consumes the single whitespace byte that ends it."""
+    token = b""
+    while True:
+        c = f.read(1)
+        if c == b"#" and not token:
+            f.readline()
+        elif c and not c.isspace():
+            token += c
+        elif token or not c:
+            return token
 
 
 def save_heatmap(values: Image, path: str) -> None:
