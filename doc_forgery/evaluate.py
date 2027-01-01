@@ -84,8 +84,17 @@ def _metrics_from(y_true, y_score, threshold=0.5) -> Metrics:
                    roc_auc(y_true, y_score), len(y_true))
 
 
+def _check_paired(docs, values, name) -> None:
+    # zip() would otherwise score only the overlap and report it as the result
+    if len(docs) != len(values):
+        raise ValueError(
+            "got %d documents but %d %s" % (len(docs), len(values), name)
+        )
+
+
 def evaluate_image_level(docs, scores, threshold=0.5) -> Metrics:
     """Score whole documents against their labels."""
+    _check_paired(docs, scores, "scores")
     return _metrics_from([d.label for d in docs], scores, threshold)
 
 
@@ -97,9 +106,15 @@ def evaluate_region_level(docs, heatmaps, cell=16, threshold=None) -> Metrics:
     given, cells scoring above mean + std of all cell scores count as
     flagged: a label-free anomaly cutoff.
     """
+    _check_paired(docs, heatmaps, "heatmaps")
     y_true, y_score = [], []
     for doc, heat in zip(docs, heatmaps):
         w, h = doc.image.width, doc.image.height
+        if (heat.width, heat.height) != (w, h):
+            raise ValueError(
+                "heatmap is %dx%d but its document is %dx%d"
+                % (heat.width, heat.height, w, h)
+            )
         for cy in range(0, h, cell):
             for cx in range(0, w, cell):
                 label = 0
